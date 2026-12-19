@@ -2,6 +2,7 @@ package com.github.catinbeard.pixelcraft
 
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.FormatColorFill
 import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.material.icons.filled.Save
@@ -52,6 +54,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val imageImportLauncher = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) {
+            importImages(uris)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -63,9 +71,69 @@ class MainActivity : ComponentActivity() {
                     state = projectState,
                     onExportClicked = {
                         folderPickerLauncher.launch(null)
+                    },
+                    onImportClicked = {
+                        imageImportLauncher.launch(arrayOf("image/*"))
                     }
                 )
             }
+        }
+    }
+
+    private fun importImages(uris: List<Uri>) {
+        try {
+            val bitmaps = mutableListOf<Bitmap>()
+            for (uri in uris) {
+                contentResolver.openInputStream(uri)?.use { stream ->
+                    val bmp = BitmapFactory.decodeStream(stream)
+                    if (bmp != null) {
+                        bitmaps.add(bmp)
+                    }
+                }
+            }
+
+            if (bitmaps.isEmpty()) return
+
+            val firstWidth = bitmaps[0].width
+            val firstHeight = bitmaps[0].height
+            val allSameSize = bitmaps.all { it.width == firstWidth && it.height == firstHeight }
+
+            if (!allSameSize && bitmaps.size > 1) {
+                Toast.makeText(this, "Images differ in size! Loaded only the first image.", Toast.LENGTH_LONG).show()
+                val bmp = bitmaps[0]
+                val scaledBmp = if (bmp.width != projectState.width || bmp.height != projectState.height) {
+                    Bitmap.createScaledBitmap(bmp, projectState.width, projectState.height, false)
+                } else {
+                    bmp
+                }
+                val frameData = IntArray(projectState.width * projectState.height)
+                scaledBmp.getPixels(frameData, 0, projectState.width, 0, 0, projectState.width, projectState.height)
+                projectState.addFrameWithData(frameData)
+            } else {
+                val bmp = bitmaps[0]
+                if (bmp.width != projectState.width || bmp.height != projectState.height) {
+                    projectState.setCanvasSize(bmp.width, bmp.height)
+                }
+
+                bitmaps.forEachIndexed { idx, b ->
+                    val scaledBmp = if (b.width != projectState.width || b.height != projectState.height) {
+                        Bitmap.createScaledBitmap(b, projectState.width, projectState.height, false)
+                    } else {
+                        b
+                    }
+                    val frameData = IntArray(projectState.width * projectState.height)
+                    scaledBmp.getPixels(frameData, 0, projectState.width, 0, 0, projectState.width, projectState.height)
+
+                    if (idx == 0 && projectState.frames.size == 1 && projectState.frames[0].all { it == 0 }) {
+                        projectState.setFrameData(0, frameData)
+                    } else {
+                        projectState.addFrameWithData(frameData)
+                    }
+                }
+                Toast.makeText(this, "Successfully imported ${bitmaps.size} frames!", Toast.LENGTH_SHORT).show()
+            }
+        } catch (e: Exception) {
+            Toast.makeText(this, "Import failed: ${e.message}", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -102,7 +170,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun PixelArtApp(
     state: PixelProjectState,
-    onExportClicked: () -> Unit
+    onExportClicked: () -> Unit,
+    onImportClicked: () -> Unit
 ) {
     var showSettings by remember { mutableStateOf(false) }
 
@@ -111,6 +180,9 @@ fun PixelArtApp(
             TopAppBar(
                 title = { Text(state.projectName) },
                 actions = {
+                    IconButton(onClick = onImportClicked) {
+                        Icon(Icons.Default.FolderOpen, contentDescription = "Import Images")
+                    }
                     IconButton(onClick = { state.undo() }) {
                         Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo")
                     }

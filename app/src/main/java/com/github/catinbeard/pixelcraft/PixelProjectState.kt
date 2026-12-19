@@ -109,6 +109,21 @@ class PixelProjectState(
         currentFrameIndex = frames.size - 1
     }
 
+    fun addFrameWithData(frameData: IntArray) {
+        saveStateToUndo()
+        frames = frames + frameData
+        currentFrameIndex = frames.size - 1
+    }
+
+    fun setFrameData(index: Int, frameData: IntArray) {
+        if (index in frames.indices) {
+            saveStateToUndo()
+            val mutableList = frames.toMutableList()
+            mutableList[index] = frameData
+            frames = mutableList
+        }
+    }
+
     fun duplicateFrame(index: Int) {
         if (index !in frames.indices) return
         saveStateToUndo()
