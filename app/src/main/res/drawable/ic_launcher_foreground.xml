@@ -4,6 +4,15 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
+    <!-- Scaled and centered to fit within adaptive icon safe zone (66dp circle) -->
+    <group
+        android:pivotX="60"
+        android:pivotY="51"
+        android:scaleX="0.63"
+        android:scaleY="0.63"
+        android:translateX="-6"
+        android:translateY="3">
+
     <!-- 8-Bit Pixel Art Paintbrush Foreground -->
 
     <!-- DARK RETRO OUTLINE (#0F172A) -->
@@ -159,5 +168,7 @@
         android:pathData="
             M99,21h3v9h-3z M96,24h9v3h-9z
         " />
+
+    </group>
 
 </vector>

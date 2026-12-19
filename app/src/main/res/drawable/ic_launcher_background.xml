@@ -22,20 +22,29 @@
         android:strokeWidth="1"
         android:strokeColor="#24273A" />
 
-    <!-- Pixel Canvas Inner Border/Frame Accent -->
-    <path
-        android:fillColor="#313244"
-        android:pathData="
-            M18,18h72v3h-72z M18,87h72v3h-72z
-            M18,18v72h3v-72z M87,18v72h3v-72z
-        " />
+    <!-- Scaled inner border accents so they fit within adaptive icon safe zone -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.67"
+        android:scaleY="0.67">
 
-    <!-- 8-Bit Pixel Corner Accents -->
-    <path
-        android:fillColor="#45475A"
-        android:pathData="
-            M18,18h6v6h-6z M84,18h6v6h-6z
-            M18,84h6v6h-6z M84,84h6v6h-6z
-        " />
+        <!-- Pixel Canvas Inner Border/Frame Accent -->
+        <path
+            android:fillColor="#313244"
+            android:pathData="
+                M18,18h72v3h-72z M18,87h72v3h-72z
+                M18,18v72h3v-72z M87,18v72h3v-72z
+            " />
+
+        <!-- 8-Bit Pixel Corner Accents -->
+        <path
+            android:fillColor="#45475A"
+            android:pathData="
+                M18,18h6v6h-6z M84,18h6v6h-6z
+                M18,84h6v6h-6z M84,84h6v6h-6z
+            " />
+
+    </group>
 
 </vector>
