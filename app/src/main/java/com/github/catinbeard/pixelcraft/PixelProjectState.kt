@@ -23,7 +23,19 @@ class PixelProjectState(
     var currentFrameIndex by mutableStateOf(0)
         private set
 
-    var currentTool by mutableStateOf(PixelTool.BRUSH)
+    private var _currentTool = mutableStateOf(PixelTool.BRUSH)
+    var currentTool: PixelTool
+        get() = _currentTool.value
+        set(value) {
+            if (_currentTool.value == PixelTool.SELECT_MOVE && value != PixelTool.SELECT_MOVE) {
+                selectedPixels = null
+                floatingSelectionPixels = null
+                lassoPathPoints = emptyList()
+                selectionMoveDx = 0
+                selectionMoveDy = 0
+            }
+            _currentTool.value = value
+        }
 
     var currentColor by mutableStateOf(Color.Black)
 
