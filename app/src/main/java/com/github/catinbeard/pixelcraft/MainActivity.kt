@@ -271,6 +271,9 @@ fun SettingsDialog(
     state: PixelProjectState,
     onDismiss: () -> Unit
 ) {
+    var customWidthText by remember { mutableStateOf(state.width.toString()) }
+    var customHeightText by remember { mutableStateOf(state.height.toString()) }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Drawing Settings") },
@@ -311,12 +314,57 @@ fun SettingsDialog(
                     )
                 }
 
-                // Canvas Size selector
-                Text("Canvas Size: ${state.width}x${state.height}")
+                // Canvas Size presets
+                Text("Canvas Size Presets")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { state.setCanvasSize(16, 16) }) { Text("16x16") }
-                    Button(onClick = { state.setCanvasSize(32, 32) }) { Text("32x32") }
-                    Button(onClick = { state.setCanvasSize(64, 64) }) { Text("64x64") }
+                    Button(onClick = { 
+                        state.setCanvasSize(16, 16)
+                        customWidthText = "16"
+                        customHeightText = "16"
+                    }) { Text("16x16") }
+                    Button(onClick = { 
+                        state.setCanvasSize(32, 32)
+                        customWidthText = "32"
+                        customHeightText = "32"
+                    }) { Text("32x32") }
+                    Button(onClick = { 
+                        state.setCanvasSize(64, 64)
+                        customWidthText = "64"
+                        customHeightText = "64"
+                    }) { Text("64x64") }
+                }
+
+                // Custom Canvas Size inputs
+                Text("Custom Canvas Size")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = customWidthText,
+                        onValueChange = { customWidthText = it },
+                        label = { Text("Width") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text("x")
+                    OutlinedTextField(
+                        value = customHeightText,
+                        onValueChange = { customHeightText = it },
+                        label = { Text("Height") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(onClick = {
+                        val w = customWidthText.toIntOrNull() ?: state.width
+                        val h = customHeightText.toIntOrNull() ?: state.height
+                        if (w in 4..256 && h in 4..256) {
+                            state.setCanvasSize(w, h)
+                        }
+                    }) {
+                        Text("Apply")
+                    }
                 }
 
                 // Palette selector
