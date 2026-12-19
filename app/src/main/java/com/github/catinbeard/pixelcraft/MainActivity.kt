@@ -278,6 +278,9 @@ fun Toolbar(state: PixelProjectState, modifier: Modifier = Modifier) {
 
 @Composable
 fun PaletteBar(state: PixelProjectState, modifier: Modifier = Modifier) {
+    var showColorPicker by remember { mutableStateOf(false) }
+    var editingColor by remember { mutableStateOf<Color?>(null) }
+
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -304,7 +307,14 @@ fun PaletteBar(state: PixelProjectState, modifier: Modifier = Modifier) {
                             color = if (state.currentColor == color) Color.White else Color.Gray,
                             shape = CircleShape
                         )
-                        .clickable { state.currentColor = color },
+                        .clickable {
+                            if (state.currentColor == color && !isTransparent) {
+                                editingColor = color
+                                showColorPicker = true
+                            } else {
+                                state.currentColor = color
+                            }
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     if (isTransparent) {
@@ -327,7 +337,14 @@ fun PaletteBar(state: PixelProjectState, modifier: Modifier = Modifier) {
                             color = if (state.currentColor == color) Color.White else Color.Gray,
                             shape = CircleShape
                         )
-                        .clickable { state.currentColor = color }
+                        .clickable {
+                            if (state.currentColor == color) {
+                                editingColor = color
+                                showColorPicker = true
+                            } else {
+                                state.currentColor = color
+                            }
+                        }
                 )
             }
 
@@ -335,6 +352,23 @@ fun PaletteBar(state: PixelProjectState, modifier: Modifier = Modifier) {
                 Text("Save Color")
             }
         }
+    }
+
+    if (showColorPicker && editingColor != null) {
+        ColorPickerDialog(
+            initialColor = editingColor!!,
+            onDismiss = { showColorPicker = false },
+            onColorSelected = { newColor ->
+                val customList = state.customPaletteColors.value
+                val index = customList.indexOf(editingColor)
+                if (index != -1) {
+                    customList[index] = newColor
+                } else {
+                    state.addCustomColor(newColor)
+                }
+                state.currentColor = newColor
+            }
+        )
     }
 }
 
