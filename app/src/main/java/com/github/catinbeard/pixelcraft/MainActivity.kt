@@ -276,6 +276,15 @@ fun SettingsDialog(
         title = { Text("Drawing Settings") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Project Name setting
+                OutlinedTextField(
+                    value = state.projectName,
+                    onValueChange = { state.projectName = it },
+                    label = { Text("Project Name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
                 // Finger drawing lock setting
                 Row(
                     modifier = Modifier.fillMaxWidth(),

@@ -37,7 +37,7 @@ class PixelProjectState(
 
     var fingerDrawingLock by mutableStateOf(true) // true = touch scrolls only, stylus draws
 
-    var projectName by mutableStateOf("animation_1")
+    var projectName by mutableStateOf("sprite")
 
     var exportDirectoryUri by mutableStateOf<String?>(null)
 
