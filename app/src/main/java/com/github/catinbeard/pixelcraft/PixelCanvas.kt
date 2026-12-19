@@ -22,9 +22,10 @@ fun PixelCanvas(
     modifier: Modifier = Modifier
 ) {
     val currentFrameIndex = state.currentFrameIndex
-    val frames = state.frames
 
-    key(currentFrameIndex, frames) {
+    // Key only on currentFrameIndex so switching frames triggers instant redraw,
+    // but drawing (ACTION_MOVE) does not recreate the view mid-stroke.
+    key(currentFrameIndex) {
         AndroidView(
             modifier = modifier,
             factory = { context ->
