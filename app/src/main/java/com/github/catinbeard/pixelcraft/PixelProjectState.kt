@@ -41,9 +41,12 @@ class PixelProjectState(
 
     var exportDirectoryUri by mutableStateOf<String?>(null)
 
-    // Selection state for SELECT_MOVE tool
-    var selectionRect by mutableStateOf<IntRect?>(null)
+    // Selection state for SELECT_MOVE tool (Lasso & Move)
+    var selectedPixels by mutableStateOf<Set<Pair<Int, Int>>?>(null)
+    var lassoPathPoints by mutableStateOf<List<Pair<Int, Int>>>(emptyList())
     var floatingSelectionPixels by mutableStateOf<Map<Pair<Int, Int>, Int>?>(null)
+    var selectionMoveDx by mutableStateOf(0)
+    var selectionMoveDy by mutableStateOf(0)
 
     // Undo / Redo per frame or global
     private val undoStack = mutableListOf<List<IntArray>>()

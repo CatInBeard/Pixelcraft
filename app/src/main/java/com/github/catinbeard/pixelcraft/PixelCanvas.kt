@@ -5,7 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas as AndroidCanvas
 import android.graphics.DashPathEffect
 import android.graphics.Paint
-import android.graphics.RectF
+import android.graphics.Path
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
@@ -33,9 +33,7 @@ fun PixelCanvas(
             },
             update = { view ->
                 view.projectState = state
-                if (framesHash != 0) {
-                    // Triggers update on undo/redo state change
-                }
+                if (framesHash != 0) {}
                 view.invalidate()
             }
         )
@@ -51,9 +49,9 @@ class PixelCanvasView(context: Context, var projectState: PixelProjectState) : V
     private var lastTouchX = 0f
     private var lastTouchY = 0f
 
-    private var selectStartX = 0
-    private var selectStartY = 0
     private var isDraggingSelection = false
+    private var dragStartX = 0
+    private var dragStartY = 0
 
     private val scaleDetector = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScale(detector: ScaleGestureDetector): Boolean {
@@ -158,33 +156,35 @@ class PixelCanvasView(context: Context, var projectState: PixelProjectState) : V
                             invalidate()
                         }
                         PixelTool.SELECT_MOVE -> {
-                            projectState.saveStateToUndo()
-                            val sel = projectState.selectionRect
-                            if (sel == null || !sel.contains(x, y)) {
-                                selectStartX = x
-                                selectStartY = y
-                                projectState.selectionRect = IntRect(x, y, x, y)
-                                projectState.floatingSelectionPixels = null
-                            } else {
+                            val selected = projectState.selectedPixels
+                            val shiftedSelected = selected?.map { (px, py) ->
+                                Pair(px + projectState.selectionMoveDx, py + projectState.selectionMoveDy)
+                            }?.toSet()
+
+                            if (shiftedSelected != null && shiftedSelected.contains(Pair(x, y))) {
+                                // Tapped inside active selection -> start moving
                                 isDraggingSelection = true
-                                selectStartX = x
-                                selectStartY = y
+                                dragStartX = x
+                                dragStartY = y
                                 if (projectState.floatingSelectionPixels == null) {
-                                    val pixels = mutableMapOf<Pair<Int, Int>, Int>()
+                                    projectState.saveStateToUndo()
+                                    val floating = mutableMapOf<Pair<Int, Int>, Int>()
                                     projectState.modifyCurrentFrame({ frame ->
-                                        for (sy in sel.top..sel.bottom) {
-                                            for (sx in sel.left..sel.right) {
-                                                val idx = sy * canvasWidth + sx
-                                                val color = frame[idx]
-                                                if (color != 0) {
-                                                    pixels[Pair(sx - sel.left, sy - sel.top)] = color
-                                                    frame[idx] = 0
-                                                }
+                                        selected.forEach { (px, py) ->
+                                            val idx = py * canvasWidth + px
+                                            val color = frame[idx]
+                                            if (color != 0) {
+                                                floating[Pair(px, py)] = color
+                                                frame[idx] = 0 // Cut pixels from frame
                                             }
                                         }
                                     }, saveUndo = false)
-                                    projectState.floatingSelectionPixels = pixels
+                                    projectState.floatingSelectionPixels = floating
                                 }
+                            } else {
+                                // Commit previous selection if any, and start new lasso
+                                commitSelection()
+                                projectState.lassoPathPoints = listOf(Pair(x, y))
                             }
                         }
                         PixelTool.EYEDROPPER -> {
@@ -217,23 +217,21 @@ class PixelCanvasView(context: Context, var projectState: PixelProjectState) : V
                             invalidate()
                         }
                         PixelTool.SELECT_MOVE -> {
-                            val sel = projectState.selectionRect
-                            if (sel != null && isDraggingSelection) {
-                                val dx = x - selectStartX
-                                val dy = y - selectStartY
+                            if (isDraggingSelection) {
+                                val dx = x - dragStartX
+                                val dy = y - dragStartY
                                 if (dx != 0 || dy != 0) {
-                                    val newLeft = (sel.left + dx).coerceIn(0, canvasWidth - sel.width)
-                                    val newTop = (sel.top + dy).coerceIn(0, canvasHeight - sel.height)
-                                    projectState.selectionRect = IntRect(newLeft, newTop, newLeft + sel.width - 1, newTop + sel.height - 1)
-                                    selectStartX = x
-                                    selectStartY = y
+                                    projectState.selectionMoveDx += dx
+                                    projectState.selectionMoveDy += dy
+                                    dragStartX = x
+                                    dragStartY = y
                                 }
-                            } else if (sel != null) {
-                                val minX = minOf(selectStartX, x)
-                                val maxX = maxOf(selectStartX, x)
-                                val minY = minOf(selectStartY, y)
-                                val maxY = maxOf(selectStartY, y)
-                                projectState.selectionRect = IntRect(minX, minY, maxX, maxY)
+                            } else {
+                                // Draw lasso path
+                                val currentPath = projectState.lassoPathPoints
+                                if (currentPath.isEmpty() || currentPath.last() != Pair(x, y)) {
+                                    projectState.lassoPathPoints = currentPath + Pair(x, y)
+                                }
                             }
                             invalidate()
                         }
@@ -243,21 +241,19 @@ class PixelCanvasView(context: Context, var projectState: PixelProjectState) : V
             }
             MotionEvent.ACTION_UP -> {
                 if (projectState.currentTool == PixelTool.SELECT_MOVE) {
-                    isDraggingSelection = false
-                    val floating = projectState.floatingSelectionPixels
-                    val sel = projectState.selectionRect
-                    if (floating != null && sel != null) {
-                        projectState.modifyCurrentFrame({ frame ->
-                            floating.forEach { (rel, color) ->
-                                val targetX = sel.left + rel.first
-                                val targetY = sel.top + rel.second
-                                if (targetX in 0 until canvasWidth && targetY in 0 until canvasHeight) {
-                                    frame[targetY * canvasWidth + targetX] = color
-                                }
-                            }
-                        }, saveUndo = false)
-                        projectState.floatingSelectionPixels = null
-                        projectState.selectionRect = null
+                    if (isDraggingSelection) {
+                        isDraggingSelection = false
+                        commitSelection()
+                    } else if (projectState.lassoPathPoints.isNotEmpty()) {
+                        // Finish lasso selection
+                        val path = projectState.lassoPathPoints
+                        if (path.size >= 3) {
+                            val computedPixels = computeLassoPixels(path, canvasWidth, canvasHeight)
+                            projectState.selectedPixels = computedPixels
+                            projectState.selectionMoveDx = 0
+                            projectState.selectionMoveDy = 0
+                        }
+                        projectState.lassoPathPoints = emptyList()
                     }
                     invalidate()
                 } else if (projectState.currentTool == PixelTool.FILL) {
@@ -305,6 +301,65 @@ class PixelCanvasView(context: Context, var projectState: PixelProjectState) : V
         return true
     }
 
+    private fun commitSelection() {
+        val floating = projectState.floatingSelectionPixels
+        val selected = projectState.selectedPixels
+        val dx = projectState.selectionMoveDx
+        val dy = projectState.selectionMoveDy
+        val canvasWidth = projectState.width
+        val canvasHeight = projectState.height
+
+        if (floating != null && selected != null) {
+            projectState.modifyCurrentFrame({ frame ->
+                floating.forEach { (coord, color) ->
+                    val targetX = coord.first + dx
+                    val targetY = coord.second + dy
+                    if (targetX in 0 until canvasWidth && targetY in 0 until canvasHeight) {
+                        frame[targetY * canvasWidth + targetX] = color
+                    }
+                }
+            }, saveUndo = false)
+            projectState.floatingSelectionPixels = null
+            projectState.selectedPixels = selected.map { (px, py) -> Pair(px + dx, py + dy) }.toSet()
+            projectState.selectionMoveDx = 0
+            projectState.selectionMoveDy = 0
+        }
+    }
+
+    private fun computeLassoPixels(points: List<Pair<Int, Int>>, width: Int, height: Int): Set<Pair<Int, Int>> {
+        val minX = points.minOf { it.first }.coerceIn(0, width - 1)
+        val maxX = points.maxOf { it.first }.coerceIn(0, width - 1)
+        val minY = points.minOf { it.second }.coerceIn(0, height - 1)
+        val maxY = points.maxOf { it.second }.coerceIn(0, height - 1)
+
+        val result = mutableSetOf<Pair<Int, Int>>()
+        for (py in minY..maxY) {
+            for (px in minX..maxX) {
+                if (isPointInPolygon(px, py, points)) {
+                    result.add(Pair(px, py))
+                }
+            }
+        }
+        result.addAll(points)
+        return result
+    }
+
+    private fun isPointInPolygon(px: Int, py: Int, polygon: List<Pair<Int, Int>>): Boolean {
+        var inside = false
+        var j = polygon.size - 1
+        for (i in polygon.indices) {
+            val xi = polygon[i].first.toFloat()
+            val yi = polygon[i].second.toFloat()
+            val xj = polygon[j].first.toFloat()
+            val yj = polygon[j].second.toFloat()
+
+            val intersect = ((yi > py) != (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi) + xi)
+            if (intersect) inside = !inside
+            j = i
+        }
+        return inside
+    }
+
     private fun shouldToolDraw(tool: PixelTool, shouldDraw: Boolean): Boolean {
         return tool == PixelTool.SELECT_MOVE || shouldDraw
     }
@@ -343,44 +398,61 @@ class PixelCanvasView(context: Context, var projectState: PixelProjectState) : V
         if (projectState.onionSkinEnabled && projectState.currentFrameIndex > 0) {
             val prevFrame = projectState.frames.getOrNull(projectState.currentFrameIndex - 1)
             if (prevFrame != null) {
-                drawFrame(canvas, prevFrame, canvasWidth, canvasHeight, pixelSize, alpha = (projectState.onionSkinOpacity * 255).toInt())
+                drawFrame(canvas, prevFrame, canvasWidth, canvasHeight, pixelSize, alpha = projectState.onionSkinOpacity)
             }
         }
 
         // Draw current frame
         val currentFrame = projectState.frames.getOrNull(projectState.currentFrameIndex)
         if (currentFrame != null) {
-            drawFrame(canvas, currentFrame, canvasWidth, canvasHeight, pixelSize, alpha = 255)
+            drawFrame(canvas, currentFrame, canvasWidth, canvasHeight, pixelSize, alpha = 1.0f)
         }
 
-        // Draw floating selection pixels if dragging selection
+        // Draw floating selection pixels when moving
         projectState.floatingSelectionPixels?.let { floating ->
-            projectState.selectionRect?.let { sel ->
-                floating.forEach { (rel, color) ->
-                    val targetX = sel.left + rel.first
-                    val targetY = sel.top + rel.second
-                    pixelPaint.color = color
-                    pixelPaint.alpha = 255
-                    canvas.drawRect(
-                        targetX * pixelSize,
-                        targetY * pixelSize,
-                        (targetX + 1) * pixelSize,
-                        (targetY + 1) * pixelSize,
-                        pixelPaint
-                    )
-                }
+            val dx = projectState.selectionMoveDx
+            val dy = projectState.selectionMoveDy
+            floating.forEach { (coord, color) ->
+                val targetX = coord.first + dx
+                val targetY = coord.second + dy
+                pixelPaint.color = color
+                pixelPaint.alpha = 255
+                canvas.drawRect(
+                    targetX * pixelSize,
+                    targetY * pixelSize,
+                    (targetX + 1) * pixelSize,
+                    (targetY + 1) * pixelSize,
+                    pixelPaint
+                )
             }
         }
 
-        // Draw selection rectangle border
-        projectState.selectionRect?.let { rect ->
-            canvas.drawRect(
-                rect.left * pixelSize,
-                rect.top * pixelSize,
-                (rect.right + 1) * pixelSize,
-                (rect.bottom + 1) * pixelSize,
-                selectionPaint
-            )
+        // Draw selected pixels outline / overlay
+        projectState.selectedPixels?.let { selected ->
+            val dx = projectState.selectionMoveDx
+            val dy = projectState.selectionMoveDy
+            selected.forEach { (px, py) ->
+                val targetX = px + dx
+                val targetY = py + dy
+                canvas.drawRect(
+                    targetX * pixelSize,
+                    targetY * pixelSize,
+                    (targetX + 1) * pixelSize,
+                    (targetY + 1) * pixelSize,
+                    selectionPaint
+                )
+            }
+        }
+
+        // Draw active lasso path while drawing
+        val lassoPath = projectState.lassoPathPoints
+        if (lassoPath.size > 1) {
+            val path = Path()
+            path.moveTo(lassoPath[0].first * pixelSize + pixelSize / 2f, lassoPath[0].second * pixelSize + pixelSize / 2f)
+            for (i in 1 until lassoPath.size) {
+                path.lineTo(lassoPath[i].first * pixelSize + pixelSize / 2f, lassoPath[i].second * pixelSize + pixelSize / 2f)
+            }
+            canvas.drawPath(path, selectionPaint)
         }
 
         // Draw grid lines
@@ -396,13 +468,14 @@ class PixelCanvasView(context: Context, var projectState: PixelProjectState) : V
         canvas.restore()
     }
 
-    private fun drawFrame(canvas: AndroidCanvas, frame: IntArray, width: Int, height: Int, pixelSize: Float, alpha: Int) {
+    private fun drawFrame(canvas: AndroidCanvas, frame: IntArray, width: Int, height: Int, pixelSize: Float, alpha: Float) {
+        val alphaInt = (alpha * 255).toInt()
         for (y in 0 until height) {
             for (x in 0 until width) {
                 val colorInt = frame[y * width + x]
                 if (colorInt != 0) {
                     pixelPaint.color = colorInt
-                    pixelPaint.alpha = alpha
+                    pixelPaint.alpha = alphaInt
                     canvas.drawRect(
                         x * pixelSize,
                         y * pixelSize,
