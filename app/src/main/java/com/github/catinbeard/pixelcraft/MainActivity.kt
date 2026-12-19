@@ -295,7 +295,7 @@ fun PaletteBar(state: PixelProjectState, modifier: Modifier = Modifier) {
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             // Preset palette colors
-            state.activePalette.colors.forEach { color ->
+            state.activePaletteColors.value.forEach { color ->
                 val isTransparent = color == Color.Transparent || color.alpha == 0f
                 Box(
                     modifier = Modifier
@@ -359,16 +359,23 @@ fun PaletteBar(state: PixelProjectState, modifier: Modifier = Modifier) {
             initialColor = editingColor!!,
             onDismiss = { showColorPicker = false },
             onColorSelected = { newColor ->
-                val customList = state.customPaletteColors.value.toMutableList()
-                val index = customList.indexOf(editingColor)
-                if (index != -1) {
-                    customList[index] = newColor
+                val activeList = state.activePaletteColors.value.toMutableList()
+                val activeIndex = activeList.indexOf(editingColor)
+                if (activeIndex != -1) {
+                    activeList[activeIndex] = newColor
+                    state.activePaletteColors.value = activeList
                 } else {
-                    if (!customList.contains(newColor)) {
-                        customList.add(newColor)
+                    val customList = state.customPaletteColors.value.toMutableList()
+                    val customIndex = customList.indexOf(editingColor)
+                    if (customIndex != -1) {
+                        customList[customIndex] = newColor
+                        state.customPaletteColors.value = customList
+                    } else {
+                        if (!customList.contains(newColor)) {
+                            customList.add(newColor)
+                        }
                     }
                 }
-                state.customPaletteColors.value = customList
                 state.currentColor = newColor
             }
         )
@@ -481,9 +488,9 @@ fun SettingsDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     PalettePresets.presets.forEach { palette ->
                         Button(
-                            onClick = { state.activePalette = palette },
+                            onClick = { state.setActivePalette(palette) },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (state.activePalette.name == palette.name)
+                                containerColor = if (state.activePaletteColors.value == palette.colors)
                                     MaterialTheme.colorScheme.primary
                                 else
                                     MaterialTheme.colorScheme.secondary

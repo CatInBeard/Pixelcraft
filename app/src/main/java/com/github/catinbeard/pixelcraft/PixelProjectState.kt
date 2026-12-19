@@ -39,7 +39,12 @@ class PixelProjectState(
 
     var currentColor by mutableStateOf(Color.Black)
 
-    var activePalette by mutableStateOf(PalettePresets.bit8)
+    var activePaletteColors = mutableStateOf(PalettePresets.bit8.colors.toMutableList())
+        private set
+
+    fun setActivePalette(palette: ColorPalette) {
+        activePaletteColors.value = palette.colors.toMutableList()
+    }
 
     var customPaletteColors = mutableStateOf(mutableListOf<Color>(Color.Red, Color.Blue, Color.Yellow, Color.Green))
 
