@@ -17,11 +17,15 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Redo
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FormatColorFill
 import androidx.compose.material.icons.filled.OpenWith
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -105,12 +109,20 @@ fun PixelArtApp(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Pixelcraft - ${state.projectName}") },
+                title = { Text(state.projectName) },
                 actions = {
-                    TextButton(onClick = { state.undo() }) { Text("Undo") }
-                    TextButton(onClick = { state.redo() }) { Text("Redo") }
-                    Button(onClick = { showSettings = true }) { Text("Settings") }
-                    Button(onClick = onExportClicked) { Text("Export PNGs") }
+                    IconButton(onClick = { state.undo() }) {
+                        Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo")
+                    }
+                    IconButton(onClick = { state.redo() }) {
+                        Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Redo")
+                    }
+                    IconButton(onClick = { showSettings = true }) {
+                        Icon(Icons.Default.Settings, contentDescription = "Settings")
+                    }
+                    IconButton(onClick = onExportClicked) {
+                        Icon(Icons.Default.Save, contentDescription = "Export PNGs")
+                    }
                 }
             )
         },
