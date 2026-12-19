@@ -16,6 +16,12 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ColorLens
+import androidx.compose.material.icons.filled.Create
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FormatColorFill
+import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -149,17 +155,37 @@ fun Toolbar(state: PixelProjectState, modifier: Modifier = Modifier) {
                 .fillMaxWidth()
                 .padding(8.dp)
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             PixelTool.entries.forEach { tool ->
                 val isSelected = state.currentTool == tool
-                Button(
+                val icon = when (tool) {
+                    PixelTool.BRUSH -> Icons.Default.Create
+                    PixelTool.ERASER -> Icons.Default.Delete
+                    PixelTool.FILL -> Icons.Default.FormatColorFill
+                    PixelTool.EYEDROPPER -> Icons.Default.ColorLens
+                    PixelTool.SELECT_MOVE -> Icons.Default.OpenWith
+                }
+                val label = when (tool) {
+                    PixelTool.BRUSH -> "Brush"
+                    PixelTool.ERASER -> "Eraser"
+                    PixelTool.FILL -> "Fill"
+                    PixelTool.EYEDROPPER -> "Eyedropper"
+                    PixelTool.SELECT_MOVE -> "Select & Move"
+                }
+
+                FilledIconButton(
                     onClick = { state.currentTool = tool },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
                     )
                 ) {
-                    Text(tool.name)
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = label,
+                        tint = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }

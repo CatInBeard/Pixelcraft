@@ -38,6 +38,7 @@ dependencies {
     implementation(libs.androidx.activity.ktx)
     implementation(libs.androidx.constraintlayout)
     implementation("androidx.documentfile:documentfile:1.0.1")
+    implementation("androidx.compose.material:material-icons-extended")
 
     // Compose
     implementation(platform(libs.androidx.compose.bom))
