@@ -183,18 +183,24 @@ fun PaletteBar(state: PixelProjectState, modifier: Modifier = Modifier) {
         ) {
             // Preset palette colors
             state.activePalette.colors.forEach { color ->
+                val isTransparent = color == Color.Transparent || color.alpha == 0f
                 Box(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(CircleShape)
-                        .background(color)
+                        .background(if (isTransparent) Color.LightGray else color)
                         .border(
                             width = if (state.currentColor == color) 3.dp else 1.dp,
                             color = if (state.currentColor == color) Color.White else Color.Gray,
                             shape = CircleShape
                         )
-                        .clickable { state.currentColor = color }
-                )
+                        .clickable { state.currentColor = color },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isTransparent) {
+                        Text("Ø", color = Color.Red, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
             }
 
             HorizontalDivider(modifier = Modifier.height(24.dp).width(1.dp))

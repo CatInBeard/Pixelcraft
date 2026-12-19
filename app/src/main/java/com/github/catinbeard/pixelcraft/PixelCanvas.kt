@@ -128,8 +128,13 @@ class PixelCanvasView(context: Context, var projectState: PixelProjectState) : V
                     val (x, y) = coords
                     when (projectState.currentTool) {
                         PixelTool.BRUSH -> {
+                            val colorToDraw = if (projectState.currentColor == Color.Transparent || projectState.currentColor.alpha == 0f) {
+                                0
+                            } else {
+                                projectState.currentColor.toArgb()
+                            }
                             projectState.modifyCurrentFrame { frame ->
-                                frame[y * canvasWidth + x] = projectState.currentColor.toArgb()
+                                frame[y * canvasWidth + x] = colorToDraw
                             }
                             invalidate()
                         }
