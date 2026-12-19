@@ -1,0 +1,294 @@
+package com.github.catinbeard.pixelcraft
+
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.documentfile.provider.DocumentFile
+import java.io.OutputStream
+import java.util.Locale
+
+class MainActivity : ComponentActivity() {
+
+    private val projectState = PixelProjectState()
+
+    private val folderPickerLauncher = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            )
+            projectState.exportDirectoryUri = uri.toString()
+            exportFramesToFolder(uri)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            MaterialTheme(
+                colorScheme = darkColorScheme()
+            ) {
+                PixelArtApp(
+                    state = projectState,
+                    onExportClicked = {
+                        folderPickerLauncher.launch(null)
+                    }
+                )
+            }
+        }
+    }
+
+    private fun exportFramesToFolder(treeUri: Uri) {
+        try {
+            val docDir = DocumentFile.fromTreeUri(this, treeUri) ?: return
+            val projectName = projectState.projectName.ifBlank { "animation" }
+
+            projectState.frames.forEachIndexed { index, frameData ->
+                val frameNumberString = String.format(Locale.US, "%03d", index + 1)
+                val fileName = "${projectName}_frame_$frameNumberString.png"
+                
+                // Delete existing if any
+                docDir.findFile(fileName)?.delete()
+
+                val newFile = docDir.createFile("image/png", fileName) ?: return@forEachIndexed
+                val outputStream: OutputStream? = contentResolver.openOutputStream(newFile.uri)
+
+                if (outputStream != null) {
+                    val bitmap = Bitmap.createBitmap(projectState.width, projectState.height, Bitmap.Config.ARGB_8888)
+                    bitmap.setPixels(frameData, 0, projectState.width, 0, 0, projectState.width, projectState.height)
+                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, outputStream)
+                    outputStream.close()
+                }
+            }
+            Toast.makeText(this, "Successfully exported ${projectState.frames.size} frames as PNG!", Toast.LENGTH_LONG).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "Export failed: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PixelArtApp(
+    state: PixelProjectState,
+    onExportClicked: () -> Unit
+) {
+    var showSettings by remember { mutableStateOf(false) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Pixelcraft - ${state.projectName}") },
+                actions = {
+                    TextButton(onClick = { state.undo() }) { Text("Undo") }
+                    TextButton(onClick = { state.redo() }) { Text("Redo") }
+                    Button(onClick = { showSettings = true }) { Text("Settings") }
+                    Button(onClick = onExportClicked) { Text("Export PNGs") }
+                }
+            )
+        },
+        bottomBar = {
+            Column(modifier = Modifier.navigationBarsPadding()) {
+                PaletteBar(state = state)
+                AnimationTimeline(state = state)
+            }
+        }
+    ) { paddingValues ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Toolbar(state = state)
+                Box(modifier = Modifier.weight(1f)) {
+                    PixelCanvas(state = state)
+                }
+            }
+
+            if (showSettings) {
+                SettingsDialog(
+                    state = state,
+                    onDismiss = { showSettings = false }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun Toolbar(state: PixelProjectState, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 2.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp)
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            PixelTool.entries.forEach { tool ->
+                val isSelected = state.currentTool == tool
+                Button(
+                    onClick = { state.currentTool = tool },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
+                    )
+                ) {
+                    Text(tool.name)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PaletteBar(state: PixelProjectState, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        tonalElevation = 2.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp)
+                .horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            // Preset palette colors
+            state.activePalette.colors.forEach { color ->
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(color)
+                        .border(
+                            width = if (state.currentColor == color) 3.dp else 1.dp,
+                            color = if (state.currentColor == color) Color.White else Color.Gray,
+                            shape = CircleShape
+                        )
+                        .clickable { state.currentColor = color }
+                )
+            }
+
+            HorizontalDivider(modifier = Modifier.height(24.dp).width(1.dp))
+
+            // Custom palette colors
+            state.customPaletteColors.value.forEach { color ->
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(color)
+                        .border(
+                            width = if (state.currentColor == color) 3.dp else 1.dp,
+                            color = if (state.currentColor == color) Color.White else Color.Gray,
+                            shape = CircleShape
+                        )
+                        .clickable { state.currentColor = color }
+                )
+            }
+
+            Button(onClick = { state.addCustomColor(state.currentColor) }) {
+                Text("Save Color")
+            }
+        }
+    }
+}
+
+@Composable
+fun SettingsDialog(
+    state: PixelProjectState,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Drawing Settings") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Finger drawing lock setting
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Lock Finger Drawing\n(Finger = Scroll only, Stylus = Draw)")
+                    Switch(
+                        checked = state.fingerDrawingLock,
+                        onCheckedChange = { state.fingerDrawingLock = it }
+                    )
+                }
+
+                // Onion skin toggle
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Onion Skin (Previous Frame)")
+                    Switch(
+                        checked = state.onionSkinEnabled,
+                        onCheckedChange = { state.onionSkinEnabled = it }
+                    )
+                }
+
+                // Canvas Size selector
+                Text("Canvas Size: ${state.width}x${state.height}")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { state.setCanvasSize(16, 16) }) { Text("16x16") }
+                    Button(onClick = { state.setCanvasSize(32, 32) }) { Text("32x32") }
+                    Button(onClick = { state.setCanvasSize(64, 64) }) { Text("64x64") }
+                }
+
+                // Palette selector
+                Text("Palette Preset")
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    PalettePresets.presets.forEach { palette ->
+                        Button(
+                            onClick = { state.activePalette = palette },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (state.activePalette.name == palette.name)
+                                    MaterialTheme.colorScheme.primary
+                                else
+                                    MaterialTheme.colorScheme.secondary
+                            )
+                        ) {
+                            Text(palette.name.split(" ").first())
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onDismiss) {
+                Text("Close")
+            }
+        }
+    )
+}
