@@ -21,6 +21,16 @@ fun PixelCanvas(
     state: PixelProjectState,
     modifier: Modifier = Modifier
 ) {
+    // Read state properties so Compose triggers recomposition and AndroidView update when frames or frame index change
+    val currentFrameIndex = state.currentFrameIndex
+    val frames = state.frames
+    val currentTool = state.currentTool
+
+    remember(currentFrameIndex, frames, currentTool) {
+        // Track state changes to trigger recomposition
+        true
+    }
+
     AndroidView(
         modifier = modifier,
         factory = { context ->
@@ -165,7 +175,11 @@ class PixelCanvasView(context: Context, var projectState: PixelProjectState) : V
                         val currentFrame = projectState.frames.getOrNull(projectState.currentFrameIndex)
                         if (currentFrame != null) {
                             val targetColor = currentFrame[startYCoord * canvasWidth + startXCoord]
-                            val fillColor = projectState.currentColor.toArgb()
+                            val fillColor = if (projectState.currentColor == Color.Transparent || projectState.currentColor.alpha == 0f) {
+                                0
+                            } else {
+                                projectState.currentColor.toArgb()
+                            }
                             if (targetColor != fillColor) {
                                 projectState.modifyCurrentFrame { frame ->
                                     val queue: Queue<Pair<Int, Int>> = LinkedList()
