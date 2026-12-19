@@ -1,30 +1,163 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:pathData="M31,63.928c0,0 6.4,-11 12.1,-13.1c7.2,-2.6 26,-1.4 26,-1.4l38.1,38.1L107,108.928l-32,-1L31,63.928z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:endX="85.84757"
-                android:endY="92.4963"
-                android:startX="42.9492"
-                android:startY="49.59793"
-                android:type="linear">
-                <item
-                    android:color="#44000000"
-                    android:offset="0.0" />
-                <item
-                    android:color="#00000000"
-                    android:offset="1.0" />
-            </gradient>
-        </aapt:attr>
-    </path>
+
+    <!-- 8-Bit Pixel Art Paintbrush Foreground -->
+
+    <!-- DARK RETRO OUTLINE (#0F172A) -->
+    <path
+        android:fillColor="#0F172A"
+        android:pathData="
+            M21,81h3v3h-3z M21,84h3v3h-3z M24,87h3v3h-3z M27,87h3v3h-3z M30,87h3v3h-3z
+            M30,84h3v3h-3z M33,81h3v3h-3z M36,78h3v3h-3z M39,75h3v3h-3z M42,72h3v3h-3z
+            M45,69h3v3h-3z M48,66h3v3h-3z M51,63h3v3h-3z M54,60h3v3h-3z M57,57h3v3h-3z
+            M21,78h3v3h-3z M24,75h3v3h-3z M27,72h3v3h-3z M30,69h3v3h-3z M33,66h3v3h-3z
+            M36,63h3v3h-3z M39,60h3v3h-3z M42,57h3v3h-3z M45,54h3v3h-3z M48,51h3v3h-3z
+            M48,48h3v3h-3z M48,45h3v3h-3z M51,42h3v3h-3z M54,39h3v3h-3z M57,36h3v3h-3z
+            M60,60h3v3h-3z M63,57h3v3h-3z M66,54h3v3h-3z M69,51h3v3h-3z M72,48h3v3h-3z
+            M54,33h3v3h-3z M57,30h3v3h-3z M60,27h3v3h-3z M63,24h3v3h-3z M66,21h3v3h-3z
+            M69,18h3v3h-3z M72,18h3v3h-3z M75,18h3v3h-3z M78,18h3v3h-3z M81,18h3v3h-3z
+            M84,18h3v3h-3z M84,21h3v3h-3z M84,24h3v3h-3z M84,27h3v3h-3z M81,30h3v3h-3z
+            M78,33h3v3h-3z M75,36h3v3h-3z M72,39h3v3h-3z M72,42h3v3h-3z M69,45h3v3h-3z
+            M87,12h9v3h-9z M87,24h9v3h-9z M87,15h3v9h-3z M93,15h3v9h-3z
+            M90,33h9v3h-9z M90,42h9v3h-9z M90,36h3v6h-3z M96,36h3v6h-3z
+            M84,42h9v3h-9z M84,48h9v3h-9z M84,45h3v3h-3z M90,45h3v3h-3z
+        " />
+
+    <!-- WOOD HANDLE SHADOW (#854D0E) -->
+    <path
+        android:fillColor="#854D0E"
+        android:pathData="
+            M24,84h6v3h-6z M30,81h3v3h-3z M33,78h3v3h-3z M36,75h3v3h-3z M39,72h3v3h-3z
+            M42,69h3v3h-3z M45,66h3v3h-3z M48,63h3v3h-3z M51,60h3v3h-3z M54,57h3v3h-3z
+        " />
+
+    <!-- WOOD HANDLE MIDTONE (#D97706) -->
+    <path
+        android:fillColor="#D97706"
+        android:pathData="
+            M24,81h3v3h-3z M27,81h3v3h-3z M27,78h6v3h-6z M30,75h6v3h-6z M33,72h6v3h-6z
+            M36,69h6v3h-6z M39,66h6v3h-6z M42,63h6v3h-6z M45,60h6v3h-6z M48,57h6v3h-6z
+            M51,54h6v3h-6z
+        " />
+
+    <!-- WOOD HANDLE HIGHLIGHT (#FBBF24) -->
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="
+            M24,78h3v3h-3z M27,75h3v3h-3z M30,72h3v3h-3z M33,69h3v3h-3z M36,66h3v3h-3z
+            M39,63h3v3h-3z M42,60h3v3h-3z M45,57h3v3h-3z M48,54h3v3h-3z M51,51h3v3h-3z
+        " />
+
+    <!-- WOOD HANDLE BRIGHT GLOSS (#FEF08A) -->
+    <path
+        android:fillColor="#FEF08A"
+        android:pathData="
+            M33,69h3v3h-3z M42,60h3v3h-3z
+        " />
+
+    <!-- METAL FERRULE SHADOW (#334155) -->
+    <path
+        android:fillColor="#334155"
+        android:pathData="
+            M60,54h3v3h-3z M63,51h3v3h-3z M66,48h3v3h-3z M69,48h3v3h-3z
+        " />
+
+    <!-- METAL FERRULE MIDTONE (#64748B) -->
+    <path
+        android:fillColor="#64748B"
+        android:pathData="
+            M51,48h6v3h-6z M54,48h3v6h-3z M57,51h6v3h-6z M60,48h3v3h-3z M63,45h3v3h-3z
+            M66,45h3v6h-3z
+        " />
+
+    <!-- METAL FERRULE LIGHT (#94A3B8) -->
+    <path
+        android:fillColor="#94A3B8"
+        android:pathData="
+            M51,45h3v3h-3z M54,42h3v3h-3z M57,39h6v3h-6z M60,42h6v3h-6z M63,45h3v3h-3z
+        " />
+
+    <!-- METAL FERRULE HIGHLIGHT (#E2E8F0) -->
+    <path
+        android:fillColor="#E2E8F0"
+        android:pathData="
+            M51,42h3v3h-3z M54,39h6v3h-6z M60,39h3v3h-3z
+        " />
+
+    <!-- METAL SPECULAR WHITE (#FFFFFF) -->
     <path
         android:fillColor="#FFFFFF"
-        android:fillType="nonZero"
-        android:pathData="M65.3,45.828l3.8,-6.6c0.2,-0.4 0.1,-0.9 -0.3,-1.1c-0.4,-0.2 -0.9,-0.1 -1.1,0.3l-3.9,6.7c-6.3,-2.8 -13.4,-2.8 -19.7,0l-3.9,-6.7c-0.2,-0.4 -0.7,-0.5 -1.1,-0.3C38.8,38.328 38.7,38.828 38.9,39.228l3.8,6.6C36.2,49.428 31.7,56.028 31,63.928h46C76.3,56.028 71.8,49.428 65.3,45.828zM43.4,57.328c-0.8,0 -1.5,-0.5 -1.8,-1.2c-0.3,-0.7 -0.1,-1.5 0.4,-2.1c0.5,-0.5 1.4,-0.7 2.1,-0.4c0.7,0.3 1.2,1 1.2,1.8C45.3,56.528 44.5,57.328 43.4,57.328L43.4,57.328zM64.6,57.328c-0.8,0 -1.5,-0.5 -1.8,-1.2s-0.1,-1.5 0.4,-2.1c0.5,-0.5 1.4,-0.7 2.1,-0.4c0.7,0.3 1.2,1 1.2,1.8C66.5,56.528 65.6,57.328 64.6,57.328L64.6,57.328z"
-        android:strokeWidth="1"
-        android:strokeColor="#00000000" />
+        android:pathData="
+            M54,39h3v3h-3z
+        " />
+
+    <!-- BRISTLE HAIR BASE (#4A2810) -->
+    <path
+        android:fillColor="#4A2810"
+        android:pathData="
+            M57,36h6v3h-6z M60,36h3v6h-3z M63,39h6v3h-6z M66,42h6v3h-6z
+        " />
+
+    <!-- BRISTLE HAIR MIDTONE (#78350F) -->
+    <path
+        android:fillColor="#78350F"
+        android:pathData="
+            M60,33h3v3h-3z M63,36h3v3h-3z M66,39h3v3h-3z M69,42h3v3h-3z
+        " />
+
+    <!-- PAINT NEON PURPLE/MAGENTA (#C026D3) -->
+    <path
+        android:fillColor="#C026D3"
+        android:pathData="
+            M63,30h3v3h-3z M66,33h6v3h-6z M69,36h6v3h-6z M72,39h3v3h-3z
+        " />
+
+    <!-- PAINT NEON PINK (#FF007F) -->
+    <path
+        android:fillColor="#FF007F"
+        android:pathData="
+            M66,30h6v3h-6z M69,30h3v6h-3z M72,33h6v3h-6z M75,33h3v6h-3z
+            M81,39h3v6h-3z M93,36h3v3h-3z
+        " />
+
+    <!-- PAINT ELECTRIC CYAN (#00F0FF) -->
+    <path
+        android:fillColor="#00F0FF"
+        android:pathData="
+            M69,24h6v6h-6z M72,24h9v6h-9z M75,24h9v6h-9z M78,24h6v6h-6z
+            M81,24h6v6h-6z M90,15h6v6h-6z M84,36h6v3h-6z
+        " />
+
+    <!-- PAINT LIGHT CYAN (#7DD3FC) -->
+    <path
+        android:fillColor="#7DD3FC"
+        android:pathData="
+            M72,21h12v3h-12z
+        " />
+
+    <!-- PAINT SPECULAR GLOSS WHITE (#FFFFFF) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="
+            M75,21h9v3h-9z M90,15h3v3h-3z M93,36h3v3h-3z M87,45h3v3h-3z
+            M99,24h3v3h-3z M18,60h3v3h-3z
+        " />
+
+    <!-- PAINT ELECTRIC YELLOW (#FFEA00) -->
+    <path
+        android:fillColor="#FFEA00"
+        android:pathData="
+            M87,39h6v3h-6z M18,60h3v3h-3z M15,60h9v3h-9z M18,57h3v9h-3z
+        " />
+
+    <!-- SPARKLE ARMS (#00F0FF) -->
+    <path
+        android:fillColor="#00F0FF"
+        android:pathData="
+            M99,21h3v9h-3z M96,24h9v3h-9z
+        " />
+
 </vector>

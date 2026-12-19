@@ -1,10 +1,10 @@
 package com.github.catinbeard.pixelcraft
 
+import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 
 class PixelProjectState(
     initialWidth: Int = 32,
@@ -39,14 +39,68 @@ class PixelProjectState(
 
     var currentColor by mutableStateOf(Color.Black)
 
+    var activePaletteId by mutableStateOf<String>(PalettePresets.bit8.id)
+        private set
+
     var activePaletteColors = mutableStateOf(PalettePresets.bit8.colors.toMutableList())
         private set
 
     fun setActivePalette(palette: ColorPalette) {
+        activePaletteId = palette.id
         activePaletteColors.value = palette.colors.toMutableList()
+        val firstOpaque = palette.colors.firstOrNull { it != Color.Transparent && it.alpha > 0f }
+        if (firstOpaque != null) {
+            currentColor = firstOpaque
+        }
     }
 
-    var customPaletteColors = mutableStateOf(mutableListOf<Color>(Color.Red, Color.Blue, Color.Yellow, Color.Green))
+    var customPalettes = mutableStateOf<List<ColorPalette>>(emptyList())
+        private set
+
+    private var paletteStorage: PaletteStorage? = null
+
+    fun initPaletteStorage(context: Context) {
+        val storage = PaletteStorage(context)
+        paletteStorage = storage
+        customPalettes.value = storage.loadCustomPalettes()
+    }
+
+    fun saveCustomPalette(name: String): ColorPalette {
+        val newPalette = ColorPalette(
+            name = name.ifBlank { "Custom Palette" },
+            colors = activePaletteColors.value.toList(),
+            isCustom = true
+        )
+        val updated = customPalettes.value + newPalette
+        customPalettes.value = updated
+        paletteStorage?.saveCustomPalettes(updated)
+        setActivePalette(newPalette)
+        return newPalette
+    }
+
+    fun deleteCustomPalette(palette: ColorPalette) {
+        val updated = customPalettes.value.filter { it.id != palette.id }
+        customPalettes.value = updated
+        paletteStorage?.saveCustomPalettes(updated)
+        if (activePaletteId == palette.id) {
+            setActivePalette(PalettePresets.bit8)
+        }
+    }
+
+    fun addColorToActivePalette(color: Color) {
+        val list = activePaletteColors.value.toMutableList()
+        if (!list.contains(color)) {
+            list.add(color)
+            activePaletteColors.value = list
+        }
+    }
+
+    fun removeColorFromActivePalette(color: Color) {
+        if (activePaletteColors.value.size <= 1) return // Keep at least 1 color
+        val list = activePaletteColors.value.toMutableList()
+        list.remove(color)
+        activePaletteColors.value = list
+    }
 
     var onionSkinEnabled by mutableStateOf(true)
 
@@ -167,14 +221,6 @@ class PixelProjectState(
             val next = redoStack.removeAt(redoStack.size - 1)
             undoStack.add(next)
             frames = next.map { it.clone() }
-        }
-    }
-
-    fun addCustomColor(color: Color) {
-        val list = customPaletteColors.value.toMutableList()
-        if (!list.contains(color)) {
-            list.add(color)
-            customPaletteColors.value = list
         }
     }
 }

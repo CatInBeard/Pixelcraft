@@ -17,15 +17,18 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.FormatColorFill
 import androidx.compose.material.icons.filled.OpenWith
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
@@ -34,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
 import java.io.OutputStream
@@ -62,6 +66,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        projectState.initPaletteStorage(this)
         enableEdgeToEdge()
         setContent {
             MaterialTheme(
@@ -278,8 +283,10 @@ fun Toolbar(state: PixelProjectState, modifier: Modifier = Modifier) {
 
 @Composable
 fun PaletteBar(state: PixelProjectState, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
     var showColorPicker by remember { mutableStateOf(false) }
     var editingColor by remember { mutableStateOf<Color?>(null) }
+    var showSavePaletteDialog by remember { mutableStateOf(false) }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -294,7 +301,7 @@ fun PaletteBar(state: PixelProjectState, modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            // Preset palette colors
+            // Preset / Active palette colors
             state.activePaletteColors.value.forEach { color ->
                 val isTransparent = color == Color.Transparent || color.alpha == 0f
                 Box(
@@ -323,33 +330,27 @@ fun PaletteBar(state: PixelProjectState, modifier: Modifier = Modifier) {
                 }
             }
 
-            HorizontalDivider(modifier = Modifier.height(24.dp).width(1.dp))
-
-            // Custom palette colors
-            state.customPaletteColors.value.forEach { color ->
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(color)
-                        .border(
-                            width = if (state.currentColor == color) 3.dp else 1.dp,
-                            color = if (state.currentColor == color) Color.White else Color.Gray,
-                            shape = CircleShape
-                        )
-                        .clickable {
-                            if (state.currentColor == color) {
-                                editingColor = color
-                                showColorPicker = true
-                            } else {
-                                state.currentColor = color
-                            }
-                        }
+            IconButton(
+                onClick = {
+                    state.addColorToActivePalette(state.currentColor)
+                }
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = "Add Color to Palette"
                 )
             }
 
-            Button(onClick = { state.addCustomColor(state.currentColor) }) {
-                Text("Save Color")
+            VerticalDivider(modifier = Modifier.height(24.dp).width(1.dp))
+
+            Button(onClick = { showSavePaletteDialog = true }) {
+                Icon(
+                    imageVector = Icons.Default.Palette,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("Save Palette")
             }
         }
     }
@@ -364,22 +365,64 @@ fun PaletteBar(state: PixelProjectState, modifier: Modifier = Modifier) {
                 if (activeIndex != -1) {
                     activeList[activeIndex] = newColor
                     state.activePaletteColors.value = activeList
-                } else {
-                    val customList = state.customPaletteColors.value.toMutableList()
-                    val customIndex = customList.indexOf(editingColor)
-                    if (customIndex != -1) {
-                        customList[customIndex] = newColor
-                        state.customPaletteColors.value = customList
-                    } else {
-                        if (!customList.contains(newColor)) {
-                            customList.add(newColor)
-                        }
-                    }
                 }
                 state.currentColor = newColor
             }
         )
     }
+
+    if (showSavePaletteDialog) {
+        SavePaletteDialog(
+            onDismiss = { showSavePaletteDialog = false },
+            onSave = { name ->
+                state.saveCustomPalette(name)
+                Toast.makeText(context, "Palette '$name' saved!", Toast.LENGTH_SHORT).show()
+            }
+        )
+    }
+}
+
+@Composable
+fun SavePaletteDialog(
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit
+) {
+    var paletteName by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Save Palette") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Enter a name for the current palette:")
+                OutlinedTextField(
+                    value = paletteName,
+                    onValueChange = { paletteName = it },
+                    label = { Text("Palette Name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (paletteName.isNotBlank()) {
+                        onSave(paletteName.trim())
+                        onDismiss()
+                    }
+                },
+                enabled = paletteName.isNotBlank()
+            ) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            Button(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
 }
 
 @Composable
@@ -394,7 +437,10 @@ fun SettingsDialog(
         onDismissRequest = onDismiss,
         title = { Text("Drawing Settings") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 // Project Name setting
                 OutlinedTextField(
                     value = state.projectName,
@@ -430,8 +476,10 @@ fun SettingsDialog(
                     )
                 }
 
+                HorizontalDivider()
+
                 // Canvas Size presets
-                Text("Canvas Size Presets")
+                Text("Canvas Size Presets", style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { 
                         state.setCanvasSize(16, 16)
@@ -451,7 +499,7 @@ fun SettingsDialog(
                 }
 
                 // Custom Canvas Size inputs
-                Text("Custom Canvas Size")
+                Text("Custom Canvas Size", style = MaterialTheme.typography.titleMedium)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -483,20 +531,87 @@ fun SettingsDialog(
                     }
                 }
 
-                // Palette selector
-                Text("Palette Preset")
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                HorizontalDivider()
+
+                // Preset Palette selector
+                Text("Preset Palettes", style = MaterialTheme.typography.titleMedium)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PalettePresets.presets.forEach { palette ->
-                        Button(
-                            onClick = { state.setActivePalette(palette) },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (state.activePaletteColors.value == palette.colors)
-                                    MaterialTheme.colorScheme.primary
-                                else
-                                    MaterialTheme.colorScheme.secondary
-                            )
+                        val isSelected = state.activePaletteId == palette.id
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(palette.name.split(" ").first())
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                FilterChip(
+                                    selected = isSelected,
+                                    onClick = { state.setActivePalette(palette) },
+                                    label = { Text(palette.name) }
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    palette.colors.take(6).forEach { color ->
+                                        val isTransparent = color == Color.Transparent || color.alpha == 0f
+                                        Box(
+                                            modifier = Modifier
+                                                .size(14.dp)
+                                                .clip(CircleShape)
+                                                .background(if (isTransparent) Color.LightGray else color)
+                                                .border(0.5.dp, Color.Gray, CircleShape)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Custom Palettes section (added below preset palettes!)
+                if (state.customPalettes.value.isNotEmpty()) {
+                    Text("Custom Palettes", style = MaterialTheme.typography.titleMedium)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        state.customPalettes.value.forEach { palette ->
+                            val isSelected = state.activePaletteId == palette.id
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    FilterChip(
+                                        selected = isSelected,
+                                        onClick = { state.setActivePalette(palette) },
+                                        label = { Text(palette.name) }
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        palette.colors.take(6).forEach { color ->
+                                            val isTransparent = color == Color.Transparent || color.alpha == 0f
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(14.dp)
+                                                    .clip(CircleShape)
+                                                    .background(if (isTransparent) Color.LightGray else color)
+                                                    .border(0.5.dp, Color.Gray, CircleShape)
+                                            )
+                                        }
+                                    }
+                                }
+                                IconButton(onClick = { state.deleteCustomPalette(palette) }) {
+                                    Icon(
+                                        imageVector = Icons.Default.Delete,
+                                        contentDescription = "Delete Palette",
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            }
                         }
                     }
                 }
