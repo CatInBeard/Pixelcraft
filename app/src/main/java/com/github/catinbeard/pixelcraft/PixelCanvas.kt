@@ -3,6 +3,7 @@ package com.github.catinbeard.pixelcraft
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas as AndroidCanvas
+import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.RectF
 import android.view.MotionEvent
@@ -23,8 +24,6 @@ fun PixelCanvas(
 ) {
     val currentFrameIndex = state.currentFrameIndex
 
-    // Key only on currentFrameIndex so switching frames triggers instant redraw,
-    // but drawing (ACTION_MOVE) does not recreate the view mid-stroke.
     key(currentFrameIndex) {
         AndroidView(
             modifier = modifier,
@@ -48,6 +47,10 @@ class PixelCanvasView(context: Context, var projectState: PixelProjectState) : V
     private var lastTouchX = 0f
     private var lastTouchY = 0f
 
+    private var selectStartX = 0
+    private var selectStartY = 0
+    private var isDraggingSelection = false
+
     private val scaleDetector = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScale(detector: ScaleGestureDetector): Boolean {
             scale = (scale * detector.scaleFactor).coerceIn(0.5f, 50f)
@@ -62,6 +65,13 @@ class PixelCanvasView(context: Context, var projectState: PixelProjectState) : V
         style = Paint.Style.STROKE
     }
 
+    private val selectionPaint = Paint().apply {
+        color = android.graphics.Color.BLUE
+        strokeWidth = 2f
+        style = Paint.Style.STROKE
+        pathEffect = DashPathEffect(floatArrayOf(10f, 10f), 0f)
+    }
+
     private val lightCheckPaint = Paint().apply { color = 0xFFE0E0E0.toInt() }
     private val darkCheckPaint = Paint().apply { color = 0xFFC0C0C0.toInt() }
     private val pixelPaint = Paint()
@@ -74,19 +84,18 @@ class PixelCanvasView(context: Context, var projectState: PixelProjectState) : V
         val isStylus = (toolType == MotionEvent.TOOL_TYPE_STYLUS || toolType == MotionEvent.TOOL_TYPE_ERASER)
         val isFinger = (toolType == MotionEvent.TOOL_TYPE_FINGER)
 
-        // Determine if this action should draw or pan
         val shouldDraw = if (isStylus) {
-            true // Stylus always draws when touching
+            true
         } else if (isFinger) {
-            !projectState.fingerDrawingLock // Touch draws only if finger drawing lock is false
+            !projectState.fingerDrawingLock
         } else {
-            true // Default fallback
+            true
         }
 
         val action = event.actionMasked
 
-        if (!shouldDraw || scaleDetector.isInProgress) {
-            // Handle panning with finger when locked or during multi-touch pinch zoom
+        // If panning (finger locked and not using SELECT_MOVE, or scale gesture in progress)
+        if ((!shouldToolDraw(projectState.currentTool, shouldDraw) && projectState.currentTool != PixelTool.SELECT_MOVE) || scaleDetector.isInProgress) {
             when (action) {
                 MotionEvent.ACTION_DOWN -> {
                     lastTouchX = event.x
@@ -105,7 +114,6 @@ class PixelCanvasView(context: Context, var projectState: PixelProjectState) : V
             return true
         }
 
-        // Drawing handling
         val canvasWidth = projectState.width
         val canvasHeight = projectState.height
         val minDim = minOf(width, height).toFloat()
@@ -128,7 +136,47 @@ class PixelCanvasView(context: Context, var projectState: PixelProjectState) : V
         }
 
         when (action) {
-            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+            MotionEvent.ACTION_DOWN -> {
+                val coords = getPixelCoords(event.x, event.y)
+                if (coords != null) {
+                    val (x, y) = coords
+                    when (projectState.currentTool) {
+                        PixelTool.SELECT_MOVE -> {
+                            val sel = projectState.selectionRect
+                            if (sel == null || !sel.contains(x, y)) {
+                                // Start new selection
+                                selectStartX = x
+                                selectStartY = y
+                                projectState.selectionRect = IntRect(x, y, x, y)
+                                projectState.floatingSelectionPixels = null
+                            } else {
+                                // Start moving selection
+                                isDraggingSelection = true
+                                selectStartX = x
+                                selectStartY = y
+                                if (projectState.floatingSelectionPixels == null) {
+                                    val pixels = mutableMapOf<Pair<Int, Int>, Int>()
+                                    projectState.modifyCurrentFrame { frame ->
+                                        for (sy in sel.top..sel.bottom) {
+                                            for (sx in sel.left..sel.right) {
+                                                val idx = sy * canvasWidth + sx
+                                                val color = frame[idx]
+                                                if (color != 0) {
+                                                    pixels[Pair(sx - sel.left, sy - sel.top)] = color
+                                                    frame[idx] = 0 // Cut pixels
+                                                }
+                                            }
+                                        }
+                                    }
+                                    projectState.floatingSelectionPixels = pixels
+                                }
+                            }
+                        }
+                        else -> {}
+                    }
+                }
+            }
+            MotionEvent.ACTION_MOVE -> {
                 val coords = getPixelCoords(event.x, event.y)
                 if (coords != null) {
                     val (x, y) = coords
@@ -150,6 +198,27 @@ class PixelCanvasView(context: Context, var projectState: PixelProjectState) : V
                             }
                             invalidate()
                         }
+                        PixelTool.SELECT_MOVE -> {
+                            val sel = projectState.selectionRect
+                            if (sel != null && isDraggingSelection) {
+                                val dx = x - selectStartX
+                                val dy = y - selectStartY
+                                if (dx != 0 || dy != 0) {
+                                    val newLeft = (sel.left + dx).coerceIn(0, canvasWidth - sel.width)
+                                    val newTop = (sel.top + dy).coerceIn(0, canvasHeight - sel.height)
+                                    projectState.selectionRect = IntRect(newLeft, newTop, newLeft + sel.width - 1, newTop + sel.height - 1)
+                                    selectStartX = x
+                                    selectStartY = y
+                                }
+                            } else if (sel != null) {
+                                val minX = minOf(selectStartX, x)
+                                val maxX = maxOf(selectStartX, x)
+                                val minY = minOf(selectStartY, y)
+                                val maxY = maxOf(selectStartY, y)
+                                projectState.selectionRect = IntRect(minX, minY, maxX, maxY)
+                            }
+                            invalidate()
+                        }
                         PixelTool.EYEDROPPER -> {
                             val currentFrame = projectState.frames.getOrNull(projectState.currentFrameIndex)
                             if (currentFrame != null) {
@@ -164,7 +233,25 @@ class PixelCanvasView(context: Context, var projectState: PixelProjectState) : V
                 }
             }
             MotionEvent.ACTION_UP -> {
-                if (projectState.currentTool == PixelTool.FILL) {
+                if (projectState.currentTool == PixelTool.SELECT_MOVE) {
+                    isDraggingSelection = false
+                    val floating = projectState.floatingSelectionPixels
+                    val sel = projectState.selectionRect
+                    if (floating != null && sel != null) {
+                        projectState.modifyCurrentFrame { frame ->
+                            floating.forEach { (rel, color) ->
+                                val targetX = sel.left + rel.first
+                                val targetY = sel.top + rel.second
+                                if (targetX in 0 until canvasWidth && targetY in 0 until canvasHeight) {
+                                    frame[targetY * canvasWidth + targetX] = color
+                                }
+                            }
+                        }
+                        projectState.floatingSelectionPixels = null
+                        projectState.selectionRect = null
+                    }
+                    invalidate()
+                } else if (projectState.currentTool == PixelTool.FILL) {
                     val coords = getPixelCoords(event.x, event.y)
                     if (coords != null) {
                         val (startXCoord, startYCoord) = coords
@@ -206,6 +293,10 @@ class PixelCanvasView(context: Context, var projectState: PixelProjectState) : V
             }
         }
         return true
+    }
+
+    private fun shouldToolDraw(tool: PixelTool, shouldDraw: Boolean): Boolean {
+        return tool == PixelTool.SELECT_MOVE || shouldDraw
     }
 
     override fun onDraw(canvas: AndroidCanvas) {
@@ -250,6 +341,36 @@ class PixelCanvasView(context: Context, var projectState: PixelProjectState) : V
         val currentFrame = projectState.frames.getOrNull(projectState.currentFrameIndex)
         if (currentFrame != null) {
             drawFrame(canvas, currentFrame, canvasWidth, canvasHeight, pixelSize, alpha = 255)
+        }
+
+        // Draw floating selection pixels if dragging selection
+        projectState.floatingSelectionPixels?.let { floating ->
+            projectState.selectionRect?.let { sel ->
+                floating.forEach { (rel, color) ->
+                    val targetX = sel.left + rel.first
+                    val targetY = sel.top + rel.second
+                    pixelPaint.color = color
+                    pixelPaint.alpha = 255
+                    canvas.drawRect(
+                        targetX * pixelSize,
+                        targetY * pixelSize,
+                        (targetX + 1) * pixelSize,
+                        (targetY + 1) * pixelSize,
+                        pixelPaint
+                    )
+                }
+            }
+        }
+
+        // Draw selection rectangle border
+        projectState.selectionRect?.let { rect ->
+            canvas.drawRect(
+                rect.left * pixelSize,
+                rect.top * pixelSize,
+                (rect.right + 1) * pixelSize,
+                (rect.bottom + 1) * pixelSize,
+                selectionPaint
+            )
         }
 
         // Draw grid lines
