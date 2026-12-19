@@ -23,6 +23,7 @@ fun PixelCanvas(
     modifier: Modifier = Modifier
 ) {
     val currentFrameIndex = state.currentFrameIndex
+    val framesHash = state.frames.sumOf { it.contentHashCode() }
 
     key(currentFrameIndex) {
         AndroidView(
@@ -32,6 +33,9 @@ fun PixelCanvas(
             },
             update = { view ->
                 view.projectState = state
+                if (framesHash != 0) {
+                    // Triggers update on undo/redo state change
+                }
                 view.invalidate()
             }
         )
@@ -94,7 +98,7 @@ class PixelCanvasView(context: Context, var projectState: PixelProjectState) : V
 
         val action = event.actionMasked
 
-        // If panning (finger locked and not using SELECT_MOVE, or scale gesture in progress)
+        // If panning
         if ((!shouldToolDraw(projectState.currentTool, shouldDraw) && projectState.currentTool != PixelTool.SELECT_MOVE) || scaleDetector.isInProgress) {
             when (action) {
                 MotionEvent.ACTION_DOWN -> {
@@ -141,34 +145,54 @@ class PixelCanvasView(context: Context, var projectState: PixelProjectState) : V
                 if (coords != null) {
                     val (x, y) = coords
                     when (projectState.currentTool) {
+                        PixelTool.BRUSH, PixelTool.ERASER -> {
+                            projectState.saveStateToUndo()
+                            val colorToDraw = if (projectState.currentTool == PixelTool.ERASER || projectState.currentColor == Color.Transparent || projectState.currentColor.alpha == 0f) {
+                                0
+                            } else {
+                                projectState.currentColor.toArgb()
+                            }
+                            projectState.modifyCurrentFrame({ frame ->
+                                frame[y * canvasWidth + x] = colorToDraw
+                            }, saveUndo = false)
+                            invalidate()
+                        }
                         PixelTool.SELECT_MOVE -> {
+                            projectState.saveStateToUndo()
                             val sel = projectState.selectionRect
                             if (sel == null || !sel.contains(x, y)) {
-                                // Start new selection
                                 selectStartX = x
                                 selectStartY = y
                                 projectState.selectionRect = IntRect(x, y, x, y)
                                 projectState.floatingSelectionPixels = null
                             } else {
-                                // Start moving selection
                                 isDraggingSelection = true
                                 selectStartX = x
                                 selectStartY = y
                                 if (projectState.floatingSelectionPixels == null) {
                                     val pixels = mutableMapOf<Pair<Int, Int>, Int>()
-                                    projectState.modifyCurrentFrame { frame ->
+                                    projectState.modifyCurrentFrame({ frame ->
                                         for (sy in sel.top..sel.bottom) {
                                             for (sx in sel.left..sel.right) {
                                                 val idx = sy * canvasWidth + sx
                                                 val color = frame[idx]
                                                 if (color != 0) {
                                                     pixels[Pair(sx - sel.left, sy - sel.top)] = color
-                                                    frame[idx] = 0 // Cut pixels
+                                                    frame[idx] = 0
                                                 }
                                             }
                                         }
-                                    }
+                                    }, saveUndo = false)
                                     projectState.floatingSelectionPixels = pixels
+                                }
+                            }
+                        }
+                        PixelTool.EYEDROPPER -> {
+                            val currentFrame = projectState.frames.getOrNull(projectState.currentFrameIndex)
+                            if (currentFrame != null) {
+                                val colorInt = currentFrame[y * canvasWidth + x]
+                                if (colorInt != 0) {
+                                    projectState.currentColor = Color(colorInt)
                                 }
                             }
                         }
@@ -181,21 +205,15 @@ class PixelCanvasView(context: Context, var projectState: PixelProjectState) : V
                 if (coords != null) {
                     val (x, y) = coords
                     when (projectState.currentTool) {
-                        PixelTool.BRUSH -> {
-                            val colorToDraw = if (projectState.currentColor == Color.Transparent || projectState.currentColor.alpha == 0f) {
+                        PixelTool.BRUSH, PixelTool.ERASER -> {
+                            val colorToDraw = if (projectState.currentTool == PixelTool.ERASER || projectState.currentColor == Color.Transparent || projectState.currentColor.alpha == 0f) {
                                 0
                             } else {
                                 projectState.currentColor.toArgb()
                             }
-                            projectState.modifyCurrentFrame { frame ->
+                            projectState.modifyCurrentFrame({ frame ->
                                 frame[y * canvasWidth + x] = colorToDraw
-                            }
-                            invalidate()
-                        }
-                        PixelTool.ERASER -> {
-                            projectState.modifyCurrentFrame { frame ->
-                                frame[y * canvasWidth + x] = 0
-                            }
+                            }, saveUndo = false)
                             invalidate()
                         }
                         PixelTool.SELECT_MOVE -> {
@@ -219,15 +237,6 @@ class PixelCanvasView(context: Context, var projectState: PixelProjectState) : V
                             }
                             invalidate()
                         }
-                        PixelTool.EYEDROPPER -> {
-                            val currentFrame = projectState.frames.getOrNull(projectState.currentFrameIndex)
-                            if (currentFrame != null) {
-                                val colorInt = currentFrame[y * canvasWidth + x]
-                                if (colorInt != 0) {
-                                    projectState.currentColor = Color(colorInt)
-                                }
-                            }
-                        }
                         else -> {}
                     }
                 }
@@ -238,7 +247,7 @@ class PixelCanvasView(context: Context, var projectState: PixelProjectState) : V
                     val floating = projectState.floatingSelectionPixels
                     val sel = projectState.selectionRect
                     if (floating != null && sel != null) {
-                        projectState.modifyCurrentFrame { frame ->
+                        projectState.modifyCurrentFrame({ frame ->
                             floating.forEach { (rel, color) ->
                                 val targetX = sel.left + rel.first
                                 val targetY = sel.top + rel.second
@@ -246,7 +255,7 @@ class PixelCanvasView(context: Context, var projectState: PixelProjectState) : V
                                     frame[targetY * canvasWidth + targetX] = color
                                 }
                             }
-                        }
+                        }, saveUndo = false)
                         projectState.floatingSelectionPixels = null
                         projectState.selectionRect = null
                     }
@@ -264,7 +273,8 @@ class PixelCanvasView(context: Context, var projectState: PixelProjectState) : V
                                 projectState.currentColor.toArgb()
                             }
                             if (targetColor != fillColor) {
-                                projectState.modifyCurrentFrame { frame ->
+                                projectState.saveStateToUndo()
+                                projectState.modifyCurrentFrame({ frame ->
                                     val queue: Queue<Pair<Int, Int>> = LinkedList()
                                     queue.add(Pair(startXCoord, startYCoord))
                                     val visited = BooleanArray(canvasWidth * canvasHeight)
@@ -284,7 +294,7 @@ class PixelCanvasView(context: Context, var projectState: PixelProjectState) : V
                                             queue.add(Pair(cx, cy - 1))
                                         }
                                     }
-                                }
+                                }, saveUndo = false)
                                 invalidate()
                             }
                         }

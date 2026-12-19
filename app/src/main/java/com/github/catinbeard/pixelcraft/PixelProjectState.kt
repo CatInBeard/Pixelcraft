@@ -53,15 +53,17 @@ class PixelProjectState(
         saveStateToUndo()
     }
 
-    private fun saveStateToUndo() {
+    fun saveStateToUndo() {
         val snapshot = frames.map { it.clone() }
         undoStack.add(snapshot)
-        if (undoStack.size > 30) undoStack.removeAt(0)
+        if (undoStack.size > 50) undoStack.removeAt(0)
         redoStack.clear()
     }
 
-    fun modifyCurrentFrame(action: (IntArray) -> Unit) {
-        saveStateToUndo()
+    fun modifyCurrentFrame(action: (IntArray) -> Unit, saveUndo: Boolean = true) {
+        if (saveUndo) {
+            saveStateToUndo()
+        }
         val newFrames = frames.mapIndexed { idx, frame ->
             if (idx == currentFrameIndex) {
                 val copy = frame.clone()
