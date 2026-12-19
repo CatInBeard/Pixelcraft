@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import java.util.Locale
 
 @Composable
 fun AnimationTimeline(
@@ -42,19 +43,42 @@ fun AnimationTimeline(
         color = MaterialTheme.colorScheme.surfaceVariant,
         tonalElevation = 4.dp
     ) {
-        Row(
-            modifier = modifier
+        Column(
+            modifier = Modifier
                 .fillMaxWidth()
                 .padding(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Timeline frames scrollable row
+            // Row 1: Frame management functions
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(onClick = { state.addFrame() }) {
+                    Text("+ Add")
+                }
+                Button(onClick = { state.duplicateFrame(state.currentFrameIndex) }) {
+                    Text("Copy")
+                }
+                Button(
+                    onClick = { state.deleteFrame(state.currentFrameIndex) },
+                    enabled = state.frames.size > 1
+                ) {
+                    Text("Delete")
+                }
+                Button(onClick = { isPlaying = !isPlaying }) {
+                    Text(if (isPlaying) "Pause" else "Play")
+                }
+            }
+
+            // Row 2: Frames thumbnails scrollable row
             Row(
                 modifier = Modifier
-                    .weight(1f)
+                    .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 state.frames.forEachIndexed { index, frame ->
                     val isSelected = index == state.currentFrameIndex
@@ -66,27 +90,6 @@ fun AnimationTimeline(
                         isSelected = isSelected,
                         onClick = { state.selectFrame(index) }
                     )
-                }
-            }
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            // Action buttons: Add, Duplicate, Delete, Play/Pause
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Button(onClick = { state.addFrame() }) {
-                    Text("+")
-                }
-                Button(onClick = { state.duplicateFrame(state.currentFrameIndex) }) {
-                    Text("Copy")
-                }
-                Button(
-                    onClick = { state.deleteFrame(state.currentFrameIndex) },
-                    enabled = state.frames.size > 1
-                ) {
-                    Text("Del")
-                }
-                Button(onClick = { isPlaying = !isPlaying }) {
-                    Text(if (isPlaying) "Pause" else "Play")
                 }
             }
         }
@@ -112,8 +115,8 @@ fun FrameThumbnail(
 
     Box(
         modifier = Modifier
-            .size(56.dp)
-            .border(2.dp, borderColor, MaterialTheme.shapes.small)
+            .size(72.dp)
+            .border(3.dp, borderColor, MaterialTheme.shapes.small)
             .background(Color.White, MaterialTheme.shapes.small)
             .clickable { onClick() }
             .padding(2.dp),
@@ -126,12 +129,12 @@ fun FrameThumbnail(
             )
         }
         Text(
-            text = String.format("%03d", index + 1),
+            text = String.format(Locale.US, "%03d", index + 1),
             color = Color.Black,
-            fontSize = 10.sp,
+            fontSize = 12.sp,
             modifier = Modifier
-                .background(Color.White.copy(alpha = 0.7f), MaterialTheme.shapes.extraSmall)
-                .padding(horizontal = 2.dp)
+                .background(Color.White.copy(alpha = 0.8f), MaterialTheme.shapes.extraSmall)
+                .padding(horizontal = 3.dp, vertical = 1.dp)
         )
     }
 }
