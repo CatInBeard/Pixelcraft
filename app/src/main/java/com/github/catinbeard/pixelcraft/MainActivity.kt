@@ -359,13 +359,16 @@ fun PaletteBar(state: PixelProjectState, modifier: Modifier = Modifier) {
             initialColor = editingColor!!,
             onDismiss = { showColorPicker = false },
             onColorSelected = { newColor ->
-                val customList = state.customPaletteColors.value
+                val customList = state.customPaletteColors.value.toMutableList()
                 val index = customList.indexOf(editingColor)
                 if (index != -1) {
                     customList[index] = newColor
                 } else {
-                    state.addCustomColor(newColor)
+                    if (!customList.contains(newColor)) {
+                        customList.add(newColor)
+                    }
                 }
+                state.customPaletteColors.value = customList
                 state.currentColor = newColor
             }
         )

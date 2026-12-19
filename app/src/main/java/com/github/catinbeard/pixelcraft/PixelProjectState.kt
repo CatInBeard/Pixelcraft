@@ -166,8 +166,10 @@ class PixelProjectState(
     }
 
     fun addCustomColor(color: Color) {
-        if (!customPaletteColors.value.contains(color)) {
-            customPaletteColors.value.add(color)
+        val list = customPaletteColors.value.toMutableList()
+        if (!list.contains(color)) {
+            list.add(color)
+            customPaletteColors.value = list
         }
     }
 }
