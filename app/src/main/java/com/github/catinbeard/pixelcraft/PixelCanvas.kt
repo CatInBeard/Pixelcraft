@@ -21,26 +21,21 @@ fun PixelCanvas(
     state: PixelProjectState,
     modifier: Modifier = Modifier
 ) {
-    // Read state properties so Compose triggers recomposition and AndroidView update when frames or frame index change
     val currentFrameIndex = state.currentFrameIndex
     val frames = state.frames
-    val currentTool = state.currentTool
 
-    remember(currentFrameIndex, frames, currentTool) {
-        // Track state changes to trigger recomposition
-        true
+    key(currentFrameIndex, frames) {
+        AndroidView(
+            modifier = modifier,
+            factory = { context ->
+                PixelCanvasView(context, state)
+            },
+            update = { view ->
+                view.projectState = state
+                view.invalidate()
+            }
+        )
     }
-
-    AndroidView(
-        modifier = modifier,
-        factory = { context ->
-            PixelCanvasView(context, state)
-        },
-        update = { view ->
-            view.projectState = state
-            view.invalidate()
-        }
-    )
 }
 
 class PixelCanvasView(context: Context, var projectState: PixelProjectState) : View(context) {
