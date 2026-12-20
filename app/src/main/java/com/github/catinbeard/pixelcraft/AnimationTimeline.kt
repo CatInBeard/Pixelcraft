@@ -28,10 +28,11 @@ fun AnimationTimeline(
     var isPlaying by remember { mutableStateOf(false) }
 
     // Animation playback loop
-    LaunchedEffect(isPlaying) {
+    LaunchedEffect(isPlaying, state.animationFps) {
         if (isPlaying && state.frames.size > 1) {
             while (isPlaying) {
-                delay(200L) // 5 fps playback
+                val delayMs = (1000L / state.animationFps).coerceAtLeast(10L)
+                delay(delayMs)
                 val nextIndex = (state.currentFrameIndex + 1) % state.frames.size
                 state.selectFrame(nextIndex)
             }

@@ -477,6 +477,24 @@ fun SettingsDialog(
                     )
                 }
 
+                // Animation speed slider
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Animation Speed")
+                        Text("${state.animationFps} FPS", style = MaterialTheme.typography.bodyMedium)
+                    }
+                    Slider(
+                        value = state.animationFps.toFloat(),
+                        onValueChange = { state.animationFps = it.toInt() },
+                        valueRange = 1f..30f,
+                        steps = 29
+                    )
+                }
+
                 HorizontalDivider()
 
                 // Canvas Size presets

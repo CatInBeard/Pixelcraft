@@ -111,6 +111,7 @@ class PixelProjectState(
         _onionSkinOpacity.value = storage.loadOnionSkinOpacity(0.3f)
         _fingerDrawingLock.value = storage.loadFingerDrawingLock(true)
         _projectName.value = storage.loadProjectName("sprite")
+        _animationFps.value = storage.loadAnimationFps(6)
     }
 
     private val _onionSkinEnabled = mutableStateOf(true)
@@ -143,6 +144,14 @@ class PixelProjectState(
         set(value) {
             _projectName.value = value
             settingsStorage?.saveProjectName(value)
+        }
+
+    private val _animationFps = mutableStateOf(6)
+    var animationFps: Int
+        get() = _animationFps.value
+        set(value) {
+            _animationFps.value = value.coerceIn(1, 30)
+            settingsStorage?.saveAnimationFps(_animationFps.value)
         }
 
     var exportDirectoryUri by mutableStateOf<String?>(null)

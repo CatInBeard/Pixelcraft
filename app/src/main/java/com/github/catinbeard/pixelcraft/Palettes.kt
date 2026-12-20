@@ -228,4 +228,12 @@ class SettingsStorage(context: Context) {
     fun saveProjectName(name: String) {
         prefs.edit().putString("project_name", name).apply()
     }
+
+    fun loadAnimationFps(defaultValue: Int): Int {
+        return prefs.getInt("animation_fps", defaultValue)
+    }
+
+    fun saveAnimationFps(fps: Int) {
+        prefs.edit().putInt("animation_fps", fps).apply()
+    }
 }
