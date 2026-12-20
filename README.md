@@ -40,15 +40,6 @@
 
 ---
 
-## 🛠️ Tech Stack
-
-- **Language**: Kotlin
-- **UI Framework**: Jetpack Compose & Material 3
-- **Concurrency**: Kotlin Coroutines & Flows
-- **Storage**: Android `SharedPreferences` (Settings & Palettes) & Storage Access Framework (SAF)
-
----
-
 ## 🚀 How to Build & Run
 
 1. **Clone the repository**:
