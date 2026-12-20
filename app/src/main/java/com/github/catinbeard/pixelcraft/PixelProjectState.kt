@@ -102,13 +102,48 @@ class PixelProjectState(
         activePaletteColors.value = list
     }
 
-    var onionSkinEnabled by mutableStateOf(true)
+    private var settingsStorage: SettingsStorage? = null
 
-    var onionSkinOpacity by mutableStateOf(0.3f)
+    fun initSettings(context: Context) {
+        val storage = SettingsStorage(context)
+        settingsStorage = storage
+        _onionSkinEnabled.value = storage.loadOnionSkinEnabled(true)
+        _onionSkinOpacity.value = storage.loadOnionSkinOpacity(0.3f)
+        _fingerDrawingLock.value = storage.loadFingerDrawingLock(true)
+        _projectName.value = storage.loadProjectName("sprite")
+    }
 
-    var fingerDrawingLock by mutableStateOf(true) // true = touch scrolls only, stylus draws
+    private val _onionSkinEnabled = mutableStateOf(true)
+    var onionSkinEnabled: Boolean
+        get() = _onionSkinEnabled.value
+        set(value) {
+            _onionSkinEnabled.value = value
+            settingsStorage?.saveOnionSkinEnabled(value)
+        }
 
-    var projectName by mutableStateOf("sprite")
+    private val _onionSkinOpacity = mutableStateOf(0.3f)
+    var onionSkinOpacity: Float
+        get() = _onionSkinOpacity.value
+        set(value) {
+            _onionSkinOpacity.value = value
+            settingsStorage?.saveOnionSkinOpacity(value)
+        }
+
+    private val _fingerDrawingLock = mutableStateOf(true)
+    var fingerDrawingLock: Boolean
+        get() = _fingerDrawingLock.value
+        set(value) {
+            _fingerDrawingLock.value = value
+            settingsStorage?.saveFingerDrawingLock(value)
+        }
+
+    private val _projectName = mutableStateOf("sprite")
+    var projectName: String
+        get() = _projectName.value
+        set(value) {
+            _projectName.value = value
+            settingsStorage?.saveProjectName(value)
+        }
 
     var exportDirectoryUri by mutableStateOf<String?>(null)
 

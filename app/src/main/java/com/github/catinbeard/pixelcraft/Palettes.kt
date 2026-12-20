@@ -193,3 +193,39 @@ class PaletteStorage(context: Context) {
         prefs.edit().putString("custom_palettes", jsonArray.toString()).apply()
     }
 }
+
+class SettingsStorage(context: Context) {
+    private val prefs = context.getSharedPreferences("pixelcraft_settings", Context.MODE_PRIVATE)
+
+    fun loadOnionSkinEnabled(defaultValue: Boolean): Boolean {
+        return prefs.getBoolean("onion_skin_enabled", defaultValue)
+    }
+
+    fun saveOnionSkinEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("onion_skin_enabled", enabled).apply()
+    }
+
+    fun loadOnionSkinOpacity(defaultValue: Float): Float {
+        return prefs.getFloat("onion_skin_opacity", defaultValue)
+    }
+
+    fun saveOnionSkinOpacity(opacity: Float) {
+        prefs.edit().putFloat("onion_skin_opacity", opacity).apply()
+    }
+
+    fun loadFingerDrawingLock(defaultValue: Boolean): Boolean {
+        return prefs.getBoolean("finger_drawing_lock", defaultValue)
+    }
+
+    fun saveFingerDrawingLock(locked: Boolean) {
+        prefs.edit().putBoolean("finger_drawing_lock", locked).apply()
+    }
+
+    fun loadProjectName(defaultValue: String): String {
+        return prefs.getString("project_name", defaultValue) ?: defaultValue
+    }
+
+    fun saveProjectName(name: String) {
+        prefs.edit().putString("project_name", name).apply()
+    }
+}

@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         projectState.initPaletteStorage(this)
+        projectState.initSettings(this)
         enableEdgeToEdge()
         setContent {
             MaterialTheme(
