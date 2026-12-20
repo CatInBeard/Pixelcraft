@@ -8,6 +8,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -56,20 +62,27 @@ fun AnimationTimeline(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Button(onClick = { state.addFrame() }) {
-                    Text("+ Add")
+                IconButton(onClick = { state.addFrame() }) {
+                    Icon(Icons.Default.Add, contentDescription = "Add Frame")
                 }
-                Button(onClick = { state.duplicateFrame(state.currentFrameIndex) }) {
-                    Text("Copy")
+                IconButton(onClick = { state.duplicateFrame(state.currentFrameIndex) }) {
+                    Icon(Icons.Default.ContentCopy, contentDescription = "Duplicate Frame")
                 }
-                Button(
+                IconButton(
                     onClick = { state.deleteFrame(state.currentFrameIndex) },
                     enabled = state.frames.size > 1
                 ) {
-                    Text("Delete")
+                    Icon(
+                        Icons.Default.Delete,
+                        contentDescription = "Delete Frame",
+                        tint = if (state.frames.size > 1) LocalContentColor.current else LocalContentColor.current.copy(alpha = 0.38f)
+                    )
                 }
-                Button(onClick = { isPlaying = !isPlaying }) {
-                    Text(if (isPlaying) "Pause" else "Play")
+                IconButton(onClick = { isPlaying = !isPlaying }) {
+                    Icon(
+                        imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = if (isPlaying) "Pause" else "Play"
+                    )
                 }
             }
 
